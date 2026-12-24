@@ -15,12 +15,10 @@ const extraPaths = [
   "C:\\Users\\pc3\\AppData\\Local\\Programs\\Python\\Python312\\Scripts",
   "C:\\Users\\pc3\\AppData\\Local\\Programs\\Python\\Python312",
 ];
-if (process.platform === "win32") {
-  const currentPath = process.env.PATH || "";
-  for (const p of extraPaths) {
-    if (!currentPath.toLowerCase().includes(p.toLowerCase())) {
-      process.env.PATH = `${p};${process.env.PATH}`;
-    }
+const currentPath = process.env.PATH || "";
+for (const p of extraPaths) {
+  if (process.platform === "win32" && !currentPath.toLowerCase().includes(p.toLowerCase())) {
+    process.env.PATH = `${p};${process.env.PATH}`;
   }
 }
 
@@ -70,7 +68,13 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
-function buildHtml(item, totalDuration, cues) {
+function buildHtml(item, totalDuration, cues, dateLabel) {
+  const ts = item.themeStyle || {};
+  const bgStyle = ts.bg || "linear-gradient(165deg, #0a0e16 0%, #111927 48%, #090d14 100%)";
+  const a1 = ts.accent1 || "#f59e0b";
+  const a2 = ts.accent2 || "#ea580c";
+  const badgeBg = ts.badgeBg || "linear-gradient(135deg, #f59e0b, #d97706)";
+  const ctaText = ts.ctaText || "#0b0f17";
   const dur = totalDuration.toFixed(2);
   const cueHtml = cues
     .map((c, idx) => {
@@ -104,10 +108,7 @@ function buildHtml(item, totalDuration, cues) {
       width: 1080px;
       height: 1920px;
       overflow: hidden;
-      background:
-        radial-gradient(circle at 82% 16%, rgba(245, 158, 11, 0.24), transparent 44%),
-        radial-gradient(circle at 12% 72%, rgba(16, 185, 129, 0.14), transparent 42%),
-        linear-gradient(165deg, #0a0e16 0%, #111927 48%, #090d14 100%);
+      background: ${bgStyle};
     }
 
     /* Subtle automotive diagonal grid */
@@ -133,7 +134,7 @@ function buildHtml(item, totalDuration, cues) {
     .progress-bar {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      background: linear-gradient(90deg, ${a1}, ${a2});
       animation: fillBar ${dur}s linear forwards;
     }
     @keyframes fillBar {
@@ -193,7 +194,7 @@ function buildHtml(item, totalDuration, cues) {
       color: #ffffff;
     }
     .badge {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
+      background: ${badgeBg};
       color: #0b0f17;
       font-size: 30px;
       font-weight: 900;
@@ -354,11 +355,11 @@ function buildHtml(item, totalDuration, cues) {
 
     /* CTA Box */
     .cta {
-      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      background: linear-gradient(135deg, ${a1} 0%, ${a2} 100%);
       border-radius: 30px;
       padding: 30px 38px;
-      box-shadow: 0 22px 54px rgba(245,158,11,0.34);
-      color: #0b0f17;
+      box-shadow: 0 22px 54px rgba(0,0,0,0.42);
+      color: ${ctaText};
       animation: fadeUp 0.65s 1.75s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .cta-top {
@@ -389,7 +390,7 @@ function buildHtml(item, totalDuration, cues) {
       font-size: 54px;
       font-weight: 900;
       letter-spacing: -1.5px;
-      color: #0b0f17;
+      color: ${ctaText};
     }
     .phone-divider {
       width: 4px;
@@ -458,7 +459,7 @@ function buildHtml(item, totalDuration, cues) {
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                 <path d="m9 12 2 2 4-4"></path>
               </svg>
-              <span class="mobis-strip-text">현대모비스 정품만 취급합니다</span>
+              <span class="mobis-strip-text">${escapeHtml(dateLabel)} · 현대모비스 정품만 취급</span>
             </div>
             <h1 class="hook">${item.hook}</h1>
             <div class="accent-line"></div>
@@ -556,7 +557,7 @@ function buildHtml(item, totalDuration, cues) {
     </div>
 
     <!-- Narration Audio -->
-    <audio id="narration-audio" src="./build/narration.mp3" data-start="0" data-duration="${dur}" data-volume="1" data-track-index="2"></audio>
+    <audio id="narration-audio" src="./build/narration.mp3" data-start="0" data-duration="${Math.max(1, totalDuration - 1.2).toFixed(2)}" data-volume="1" data-track-index="2"></audio>
 
     <!-- Synced Subtitles -->
 ${cueHtml}
@@ -576,7 +577,10 @@ function main() {
   const skipRender = args.includes("--skip-render");
   const scripts = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts.json"), "utf-8"));
   const { date, dayIndex } = getKstDateInfo();
-  const idx = dayArg ? Number(dayArg.split("=")[1]) % scripts.length : dayIndex % scripts.length;
+  const startOfYear = new Date(date.slice(0, 4) + "-01-01T00:00:00+09:00");
+  const todayKst = new Date(date + "T00:00:00+09:00");
+  const dayOfYear = Math.floor((todayKst - startOfYear) / 86400000);
+  const idx = dayArg ? Number(dayArg.split("=")[1]) % scripts.length : dayOfYear % scripts.length;
   const item = scripts[idx];
 
   console.log(`[1/4] Selected script: ${item.id} (${item.theme}) for ${date}`);
@@ -619,7 +623,9 @@ function main() {
   }
 
   // Write HyperFrames composition
-  const html = buildHtml(item, totalDuration, cues);
+  const kstDays = ["월", "화", "수", "목", "금", "토", "일"];
+  const dateLabel = `${date.replace(/-/g, ".")} (${kstDays[dayIndex]})`;
+  const html = buildHtml(item, totalDuration, cues, dateLabel);
   fs.writeFileSync(path.join(ROOT, "index.html"), html, "utf-8");
   console.log("[3/4] Wrote index.html");
 
