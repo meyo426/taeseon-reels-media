@@ -1,0 +1,85 @@
+name: Daily Taeseon Reels
+
+on:
+  schedule:
+    # 12:00 UTC = 21:00 KST (매일 밤 9시)
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install system deps (ffmpeg + Korean fonts)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+          fc-cache -fv
+
+      - name: Install edge-tts and hyperframes
+        run: |
+          pip install --no-cache-dir edge-tts
+          npm install -g hyperframes
+
+      - name: Render daily Reels MP4
+        run: node generate_reel.mjs
+
+      - name: Commit & push video to GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add videos/*.mp4 latest_meta.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            DATE=$(node -e "console.log(JSON.parse(require('fs').readFileSync('latest_meta.json','utf8')).date)")
+            git commit -m "chore: daily Reels video ${DATE}"
+            git push origin main
+          fi
+
+      - name: Wait for GitHub Pages video URL (HTTP 200 video/mp4)
+        run: |
+          URL=$(node -e "console.log(JSON.parse(require('fs').readFileSync('latest_meta.json','utf8')).publicUrl)")
+          echo "Checking URL: $URL"
+          for i in $(seq 1 30); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" -I "$URL" || true)
+            CT=$(curl -s -I "$URL" | grep -i '^content-type:' | tr -d '\r' || true)
+            echo "Attempt $i/30: HTTP $STATUS ($CT)"
+            if [ "$STATUS" = "200" ] && echo "$CT" | grep -qi "video"; then
+              echo "Video URL is live!"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Warning: timed out waiting for video/mp4 HEAD check"
+
+      - name: Trigger Zapier Webhook to publish Instagram Reel
+        env:
+          ZAPIER_WEBHOOK_URL: ${{ secrets.ZAPIER_WEBHOOK_URL }}
+        run: |
+          if [ -z "$ZAPIER_WEBHOOK_URL" ]; then
+            echo "ZAPIER_WEBHOOK_URL secret is not set yet. Video is hosted and ready."
+            exit 0
+          fi
+          curl -sS -X POST "$ZAPIER_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d @latest_meta.json
+          echo "Webhook sent successfully!"
