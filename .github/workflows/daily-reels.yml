@@ -71,15 +71,8 @@ jobs:
           done
           echo "Warning: timed out waiting for video/mp4 HEAD check"
 
-      - name: Trigger Zapier Webhook to publish Instagram Reel
+      - name: Publish Reel via Meta Instagram Graph API
         env:
-          ZAPIER_WEBHOOK_URL: ${{ secrets.ZAPIER_WEBHOOK_URL }}
-        run: |
-          if [ -z "$ZAPIER_WEBHOOK_URL" ]; then
-            echo "ZAPIER_WEBHOOK_URL secret is not set yet. Video is hosted and ready."
-            exit 0
-          fi
-          curl -sS -X POST "$ZAPIER_WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -d @latest_meta.json
-          echo "Webhook sent successfully!"
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: "17841474245400400"
+        run: node publish_ig.mjs
