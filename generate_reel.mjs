@@ -15,10 +15,12 @@ const extraPaths = [
   "C:\\Users\\pc3\\AppData\\Local\\Programs\\Python\\Python312\\Scripts",
   "C:\\Users\\pc3\\AppData\\Local\\Programs\\Python\\Python312",
 ];
-const currentPath = process.env.PATH || "";
-for (const p of extraPaths) {
-  if (!currentPath.toLowerCase().includes(p.toLowerCase())) {
-    process.env.PATH = `${p};${process.env.PATH}`;
+if (process.platform === "win32") {
+  const currentPath = process.env.PATH || "";
+  for (const p of extraPaths) {
+    if (!currentPath.toLowerCase().includes(p.toLowerCase())) {
+      process.env.PATH = `${p};${process.env.PATH}`;
+    }
   }
 }
 
