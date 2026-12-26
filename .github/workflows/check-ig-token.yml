@@ -1,0 +1,23 @@
+name: Check IG Token
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Test read-only GET on Instagram Graph API
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: "17841474245400400"
+        run: |
+          RESPONSE=$(curl -sS -w "\nHTTP_CODE:%{http_code}" "https://graph.facebook.com/v21.0/${IG_USER_ID}?fields=id,username&access_token=${IG_ACCESS_TOKEN}")
+          echo "$RESPONSE"
+          if echo "$RESPONSE" | grep -q "HTTP_CODE:200"; then
+            echo "SUCCESS: Token is active and NOT blocked!"
+          else
+            echo "FAILED: Token still blocked or invalid."
+            exit 1
+          fi
