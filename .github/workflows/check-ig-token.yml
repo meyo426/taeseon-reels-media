@@ -1,23 +1,25 @@
-name: Check IG Token
+name: Run QA Audit Test
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
-  check:
+  audit:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Test read-only GET on Instagram Graph API
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run QA Audit Agent
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: "17841474245400400"
-        run: |
-          RESPONSE=$(curl -sS -w "\nHTTP_CODE:%{http_code}" "https://graph.facebook.com/v21.0/${IG_USER_ID}?fields=id,username&access_token=${IG_ACCESS_TOKEN}")
-          echo "$RESPONSE"
-          if echo "$RESPONSE" | grep -q "HTTP_CODE:200"; then
-            echo "SUCCESS: Token is active and NOT blocked!"
-          else
-            echo "FAILED: Token still blocked or invalid."
-            exit 1
-          fi
+          PUBLISH_OUTCOME: "success"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node audit_post.mjs
