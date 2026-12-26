@@ -280,7 +280,9 @@ function main() {
   const html = buildStoryHtml(item, totalDuration, audioDuration, cues, dateLabel);
   fs.writeFileSync(path.join(ROOT, "index.html"), html, "utf-8");
 
-  const outputMp4 = path.join(OUTPUT_DIR, `taeseon-reel-${date}.mp4`);
+  const stamp = Date.now().toString(36);
+  const fileName = `taeseon-reel-${date}-story-${stamp}.mp4`;
+  const outputMp4 = path.join(OUTPUT_DIR, fileName);
   const meta = {
     date,
     mode: "3d-story",
@@ -289,7 +291,7 @@ function main() {
     duration: totalDuration,
     audioDuration: Number(audioDuration.toFixed(2)),
     videoPath: outputMp4,
-    publicUrl: `https://meyo426.github.io/taeseon-reels-media/videos/taeseon-reel-${date}.mp4`,
+    publicUrl: `https://meyo426.github.io/taeseon-reels-media/videos/${fileName}`,
     caption: item.caption,
   };
   fs.writeFileSync(path.join(ROOT, "latest_meta.json"), JSON.stringify(meta, null, 2), "utf-8");
