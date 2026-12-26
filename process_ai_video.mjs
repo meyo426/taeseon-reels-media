@@ -51,7 +51,9 @@ function main() {
   }
 
   const date = getKstDate();
-  const outputMp4 = path.join(OUTPUT_DIR, `taeseon-reel-${date}.mp4`);
+  const stamp = Date.now().toString(36);
+  const fileName = `taeseon-reel-${date}-ai-${stamp}.mp4`;
+  const outputMp4 = path.join(OUTPUT_DIR, fileName);
   const ffmpegBin = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
   const fontFile = findKoreanFont();
 
@@ -123,7 +125,7 @@ function main() {
     sourceFile: path.basename(inputVideo),
     theme: "3D AI 애니메이션 릴스",
     videoPath: outputMp4,
-    publicUrl: `https://meyo426.github.io/taeseon-reels-media/videos/taeseon-reel-${date}.mp4`,
+    publicUrl: `https://meyo426.github.io/taeseon-reels-media/videos/${fileName}`,
     caption,
   };
   fs.writeFileSync(path.join(ROOT, "latest_meta.json"), JSON.stringify(meta, null, 2), "utf-8");
