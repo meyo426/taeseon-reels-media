@@ -5,6 +5,11 @@ on:
     # 12:00 UTC = 21:00 KST (매일 밤 9시)
     - cron: '0 12 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Optional override: auto | info | story | ai'
+        required: false
+        default: 'auto'
 
 permissions:
   contents: write
@@ -41,15 +46,22 @@ jobs:
           pip install --no-cache-dir edge-tts
           npm install -g hyperframes
 
-      - name: Render daily Reels MP4
+      - name: Generate daily Reel (hybrid odd/even runner)
         timeout-minutes: 6
-        run: node generate_reel.mjs
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -n "$MODE" ] && [ "$MODE" != "auto" ]; then
+            node daily_runner.mjs --mode="$MODE"
+          else
+            node daily_runner.mjs
+          fi
 
-      - name: Commit & push video to GitHub Pages
+      - name: Commit & push video & queue updates to GitHub Pages
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add videos/*.mp4 latest_meta.json
+          git add videos/*.mp4 latest_meta.json ai_videos/
+          git add -u ai_videos/
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
