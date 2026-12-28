@@ -120,6 +120,13 @@ async function postGitHubIssueReport(title, body, labels) {
 async function main() {
   const kstNow = getKstNow();
   const todayDate = kstNow.slice(0, 10);
+  const weekdayMap = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+  const weekdayLabels = ["월", "화", "수", "목", "금", "토", "일"];
+  const expectedIds = ["day0-mon", "day1-tue", "day2-wed", "day3-thu", "day4-fri", "day5-sat", "day6-sun"];
+  const kstWeekdayShort = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", weekday: "short" }).format(new Date());
+  const kstWeekdayIdx = weekdayMap[kstWeekdayShort] ?? 0;
+  const expectedWeekdayLabel = weekdayLabels[kstWeekdayIdx];
+  const expectedScriptId = expectedIds[kstWeekdayIdx];
 
   const metaExists = fs.existsSync(META_PATH);
   const meta = metaExists ? JSON.parse(fs.readFileSync(META_PATH, "utf-8")) : {};
@@ -127,8 +134,24 @@ async function main() {
   const igCheck = await checkLatestInstagramPost(todayDate);
   const queuedAi = countQueuedAiVideos();
 
+  // Check Seoul timezone date + weekday script alignment
+  const dateMatch = meta.date === todayDate;
+  const isInfoMode = !meta.mode || meta.mode === "info";
+  const scriptDayMatch = !isInfoMode || meta.scriptId === expectedScriptId;
+  const captionText = meta.caption || "";
+  const isWeekdayMonThu = kstWeekdayIdx >= 0 && kstWeekdayIdx <= 3;
+  const hasBadWeekendWord = isWeekdayMonThu && captionText.includes("주말");
+  const seoulSyncOk = dateMatch && scriptDayMatch && !hasBadWeekendWord;
+  const seoulSyncNote = !dateMatch
+    ? `날짜 불일치 (메타: ${meta.date}, KST: ${todayDate})`
+    : !scriptDayMatch
+    ? `요일 대본 불일치 (기대: ${expectedScriptId} [${expectedWeekdayLabel}], 실제: ${meta.scriptId})`
+    : hasBadWeekendWord
+    ? `평일(${expectedWeekdayLabel}) 캡션에 '주말' 표현 포함`
+    : `KST ${todayDate} (${expectedWeekdayLabel}) 일치 (${meta.scriptId || meta.mode})`;
+
   const publishStepOk = PUBLISH_OUTCOME === "success";
-  const allOk = metaExists && urlCheck.ok && igCheck.ok && (publishStepOk || PUBLISH_OUTCOME === "skipped");
+  const allOk = metaExists && seoulSyncOk && urlCheck.ok && igCheck.ok && (publishStepOk || PUBLISH_OUTCOME === "skipped");
 
   const modeLabel =
     meta.mode === "ai-video-queue"
@@ -149,6 +172,7 @@ async function main() {
     `| 검수 항목 | 결과 | 상세 |`,
     `| --- | --- | --- |`,
     `| 메타데이터 (\`latest_meta.json\`) | ${metaExists ? "✅ 정상" : "❌ 없음"} | 날짜: ${meta.date || "-"} / 유형: ${modeLabel} |`,
+    `| 서울 시간(KST) · 요일 멘트 검수 | ${seoulSyncOk ? "✅ 일치" : "❌ 불일치"} | ${seoulSyncNote} |`,
     `| 영상 호스팅 (GitHub Pages) | ${urlCheck.ok ? "✅ 정상" : "❌ 이상"} | ${urlCheck.note} (${(urlCheck.sizeBytes / 1024 / 1024).toFixed(2)} MB) |`,
     `| 게시 단계 결과 | ${publishStepOk ? "✅ 성공" : `❌ ${PUBLISH_OUTCOME}`} | publish_ig.mjs 실행 결과 |`,
     `| 인스타그램 실제 게시 교차검증 | ${igCheck.ok ? "✅ 확인" : "❌ 미확인"} | ${igCheck.note} |`,
