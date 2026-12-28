@@ -2,8 +2,8 @@ name: Daily Taeseon Reels
 
 on:
   schedule:
-    # 12:00 UTC = 21:00 KST (매일 밤 9시)
-    - cron: '0 12 * * *'
+    # 11:23 UTC = 20:23 KST (off-peak minute to avoid top-of-hour GitHub queue delay)
+    - cron: '23 11 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -17,8 +17,8 @@ permissions:
 
 jobs:
   render-and-publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -35,20 +35,24 @@ jobs:
           python-version: '3.12'
 
       - name: Install system deps (ffmpeg + Korean fonts)
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
-          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30
-          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 -o Acquire::http::Timeout=30 ffmpeg fonts-noto-cjk
-          fc-cache -f
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! fc-list :lang=ko | grep -qi noto; then
+            sudo apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=60
+            sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 -o Acquire::http::Timeout=60 ffmpeg fonts-noto-cjk
+            fc-cache -f
+          else
+            echo "ffmpeg and Korean fonts already installed!"
+          fi
 
       - name: Install edge-tts and hyperframes
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: |
           pip install --no-cache-dir edge-tts
           npm install -g hyperframes
 
       - name: Generate daily Reel (hybrid odd/even runner)
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: |
           MODE="${{ github.event.inputs.mode }}"
           if [ -n "$MODE" ] && [ "$MODE" != "auto" ]; then
