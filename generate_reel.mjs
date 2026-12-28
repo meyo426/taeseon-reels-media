@@ -478,8 +478,10 @@ function main() {
   const { date, dayIndex, dayOfYear } = getKstDateInfo();
   const kstDays = ["월", "화", "수", "목", "금", "토", "일"];
   const dateLabel = `${date.replace(/-/g, ".")} (${kstDays[dayIndex]})`;
-  const idx = dayArg ? Number(dayArg.split("=")[1]) % scripts.length : dayOfYear % scripts.length;
-  const item = scripts[idx];
+  const weekIndex = Math.floor(dayOfYear / 7);
+  const idx = dayArg ? Number(dayArg.split("=")[1]) % scripts.length : dayIndex % scripts.length;
+  const themeIdx = (dayIndex + weekIndex) % scripts.length;
+  const item = { ...scripts[idx], themeStyle: scripts[themeIdx].themeStyle };
 
   console.log(`[1/4] Selected script: ${item.id} (${item.theme}) for ${date}`);
 
@@ -515,9 +517,11 @@ function main() {
   const outputMp4 = path.join(OUTPUT_DIR, fileName);
   const meta = {
     date,
+    weekdayKst: kstDays[dayIndex],
     mode: "info",
     scriptId: item.id,
     theme: item.theme,
+    colorTheme: item.themeStyle?.name || "",
     duration: totalDuration,
     audioDuration: Number(audioDuration.toFixed(2)),
     videoPath: outputMp4,
