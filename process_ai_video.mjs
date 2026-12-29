@@ -26,7 +26,7 @@ function findKoreanFont() {
           "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
           "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
           "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-          "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
+          `${process.env.HOME}/.local/share/fonts/NanumGothic-Bold.ttf`, "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
         ];
   for (const f of candidates) {
     if (fs.existsSync(f)) return f;
