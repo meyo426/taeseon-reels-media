@@ -2,8 +2,8 @@ name: Daily Taeseon Reels
 
 on:
   schedule:
-    # 11:23 UTC = 20:23 KST (off-peak minute to avoid top-of-hour GitHub queue delay)
-    - cron: '23 11 * * *'
+    # 10:23 UTC = 19:23 KST (off-peak minute to avoid top-of-hour GitHub queue delay)
+    - cron: '23 10 * * *'
   workflow_dispatch:
     inputs:
       mode:
