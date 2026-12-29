@@ -2,7 +2,7 @@ name: Daily Taeseon Reels
 
 on:
   schedule:
-    # 10:23 UTC = 19:23 KST (off-peak minute to avoid top-of-hour GitHub queue delay)
+    # 10:23 UTC = 19:23 KST (off-peak minute with buffer before KST midnight)
     - cron: '23 10 * * *'
   workflow_dispatch:
     inputs:
@@ -18,7 +18,7 @@ permissions:
 jobs:
   render-and-publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -34,19 +34,40 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install system deps (ffmpeg + Korean fonts)
-        timeout-minutes: 10
+      - name: Cache FFmpeg & Korean font
+        id: cache_deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/taeseon-bin
+            ~/.local/share/fonts
+          key: taeseon-ffmpeg-font-v1
+
+      - name: Install fast FFmpeg & Korean font (NO apt-get)
+        timeout-minutes: 4
         run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! fc-list :lang=ko | grep -qi noto; then
-            sudo apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=60
-            sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 -o Acquire::http::Timeout=60 ffmpeg fonts-noto-cjk
-            fc-cache -f
-          else
-            echo "ffmpeg and Korean fonts already installed!"
+          mkdir -p /tmp/taeseon-bin ~/.local/share/fonts
+          if [ ! -x /tmp/taeseon-bin/ffmpeg ] || [ ! -x /tmp/taeseon-bin/ffprobe ]; then
+            echo "Downloading static ffmpeg from GitHub Releases..."
+            curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" -o /tmp/ffmpeg.tar.xz
+            tar -xJf /tmp/ffmpeg.tar.xz -C /tmp
+            cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/taeseon-bin/ffmpeg
+            cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /tmp/taeseon-bin/ffprobe
+            chmod +x /tmp/taeseon-bin/ffmpeg /tmp/taeseon-bin/ffprobe
+            rm -rf /tmp/ffmpeg.tar.xz /tmp/ffmpeg-master-latest-linux64-gpl
           fi
+          if [ ! -f ~/.local/share/fonts/NanumGothic-Bold.ttf ]; then
+            echo "Downloading Korean font from GitHub..."
+            curl -fsSL "https://github.com/google/fonts/raw/main/ofl/nanumgothic/NanumGothic-Regular.ttf" -o ~/.local/share/fonts/NanumGothic-Regular.ttf
+            curl -fsSL "https://github.com/google/fonts/raw/main/ofl/nanumgothic/NanumGothic-Bold.ttf" -o ~/.local/share/fonts/NanumGothic-Bold.ttf
+            fc-cache -f ~/.local/share/fonts || true
+          fi
+          echo "/tmp/taeseon-bin" >> "$GITHUB_PATH"
+          /tmp/taeseon-bin/ffmpeg -version | head -n 1
+          fc-list :lang=ko | head -n 5 || true
 
       - name: Install edge-tts and hyperframes
-        timeout-minutes: 6
+        timeout-minutes: 5
         run: |
           pip install --no-cache-dir edge-tts
           npm install -g hyperframes
