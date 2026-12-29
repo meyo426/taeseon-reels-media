@@ -104,7 +104,7 @@ function buildStoryHtml(item, totalDuration, audioDuration, cues, dateLabel) {
     html, body {
       width: 1080px; height: 1920px; overflow: hidden;
       background: #0a0e16;
-      font-family: "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", sans-serif;
+      font-family: "NanumGothic", "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", sans-serif;
       color: #ffffff;
     }
     #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #0a0e16; }
