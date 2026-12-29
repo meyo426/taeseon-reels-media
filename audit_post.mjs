@@ -134,21 +134,27 @@ async function main() {
   const igCheck = await checkLatestInstagramPost(todayDate);
   const queuedAi = countQueuedAiVideos();
 
-  // Check Seoul timezone date + weekday script alignment
+  // Check Seoul timezone date + weekday script alignment + even/odd day mode alignment
   const dateMatch = meta.date === todayDate;
+  const dayOfMonth = Number(todayDate.slice(8, 10));
+  const expectEvenAnimation = dayOfMonth % 2 === 0;
   const isInfoMode = !meta.mode || meta.mode === "info";
+  const isAnimMode = meta.mode === "3d-story" || meta.mode === "ai-video-queue";
+  const modeDayMatch = expectEvenAnimation ? isAnimMode : isInfoMode;
   const scriptDayMatch = !isInfoMode || meta.scriptId === expectedScriptId;
   const captionText = meta.caption || "";
   const isWeekdayMonThu = kstWeekdayIdx >= 0 && kstWeekdayIdx <= 3;
   const hasBadWeekendWord = isWeekdayMonThu && captionText.includes("주말");
-  const seoulSyncOk = dateMatch && scriptDayMatch && !hasBadWeekendWord;
+  const seoulSyncOk = dateMatch && modeDayMatch && scriptDayMatch && !hasBadWeekendWord;
   const seoulSyncNote = !dateMatch
     ? `날짜 불일치 (메타: ${meta.date}, KST: ${todayDate})`
+    : !modeDayMatch
+    ? `격일 유형 불일치 (${dayOfMonth}일=${expectEvenAnimation ? "짝수→애니메이션" : "홀수→정보형"}, 실제: ${meta.mode || "info"})`
     : !scriptDayMatch
     ? `요일 대본 불일치 (기대: ${expectedScriptId} [${expectedWeekdayLabel}], 실제: ${meta.scriptId})`
     : hasBadWeekendWord
     ? `평일(${expectedWeekdayLabel}) 캡션에 '주말' 표현 포함`
-    : `KST ${todayDate} (${expectedWeekdayLabel}) 일치 (${meta.scriptId || meta.mode})`;
+    : `KST ${todayDate} (${expectedWeekdayLabel}, ${expectEvenAnimation ? "짝수→애니" : "홀수→정보"}) 일치 (${meta.scriptId || meta.mode})`;
 
   const publishStepOk = PUBLISH_OUTCOME === "success";
   const allOk = metaExists && seoulSyncOk && urlCheck.ok && igCheck.ok && (publishStepOk || PUBLISH_OUTCOME === "skipped");
