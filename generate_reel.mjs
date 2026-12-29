@@ -107,7 +107,7 @@ function buildHtml(item, totalDuration, audioDuration, cues, dateLabel) {
       height: 1920px;
       overflow: hidden;
       background: #070b12;
-      font-family: "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", sans-serif;
+      font-family: "NanumGothic", "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", sans-serif;
       color: #ffffff;
     }
 
